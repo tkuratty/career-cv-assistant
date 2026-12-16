@@ -214,6 +214,30 @@ Two more pieces back it up:
 **自動生成**され、面接後に `asked[]` へ記録した「実際に聞かれた質問」（weak / missed）が次の
 ラウンドの想定質問に戻ってきます。ここでも「裏付けの無いことは主張せず逆質問に回す」ルールが効きます。
 
+## Pipeline hygiene
+
+A few read-only tools keep the pipeline honest once it holds more than a handful of roles:
+
+```bash
+python scripts/list_pipeline.py --treatment --salary-floor 600   # live roles side by side on 待遇
+python scripts/list_pipeline.py --stale 30          # live roles that have not moved in 30 days
+python scripts/check_liveness.py                    # is each jd_url still open? (alive / closed / unknown)
+python scripts/funnel_report.py                     # where roles drop out, and why (seen.yaml reasons)
+python scripts/scan_watchlist.py                    # company-first scan of data/watchlist.yaml
+python scripts/company_treatment.py <社名|法人番号>    # public overtime / paid-leave data (Japan)
+```
+
+- `treatment:` in an opportunity's front-matter structures salary, 固定残業, overtime,
+  remote, commute, health insurance, DC, rehire and education requirement; unknowns stay
+  `要確認`. The salary floor is a command-line value, never stored in the repo.
+- `check_liveness.py` reads the posted date from JSON-LD / ATS APIs where available, and
+  treats anything it cannot read as `unknown` — never as closed.
+- Roles dropped before applying can move to `opportunities/archive/`.
+
+🇯🇵 案件が増えてきたら、待遇の横並び（`--treatment`）・滞留（`--stale`）・求人の生存確認・
+見送り理由の集計・監視企業の走査・公的な稼働データの参照で、パイプラインの状態を確かめます。
+いずれも読み取り専用で、キャッシュは git 管理外の `.cache/` に置きます。
+
 ## Toolchain (PDF / docx)
 
 Markdown needs only Python (`PyYAML`, `Jinja2`). PDF and docx need

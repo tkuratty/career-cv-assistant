@@ -43,18 +43,33 @@ to the user's own positioning — not a sales pitch for the role.
      `https://herp.careers/careers/companies/{companySlug}?utm_source=herp_career_mcp`.
    - ⚠️ **Never call `update_user_career_preferences` from this skill.** It writes to the
      user's live HERP profile; vetting is read-only.
+   - **稼働の公的データを先に引く**（日本企業） — `python scripts/company_treatment.py <社名|法人番号>`
+     （初回は `--refresh`）。しょくばらぼ・女性活躍DB の平均残業・有休取得率・平均勤続・
+     定年／継続雇用を**出典と集計時点つき**で `research.md` に写す。求人票に稼働が書いて
+     いなくても、企業単位の値で「残業が読める／読めない」を応募前に分けられる。
+     該当なし・未公表は「未公表」と書き、推測で埋めない。平均年収（EDINET）は
+     API キーが要るので、有価証券報告書を EDINET 画面で手で見る。
    Then use WebSearch/WebFetch for what HERP does not carry: financials/credit rating,
    the local office's role and strategic weight, precedents of closures / layoffs /
    consolidation, and technology/AI posture. Prefer primary sources; note when only
    secondary sources exist. **Never invent facts or figures** — mark unknowns as
-   "要確認".
+   "要確認". When HERP and another source disagree, **record both and mark 要確認**
+   rather than silently picking one.
 2. **掲載鮮度と応募導線の確認** — 応募判断の前に、その求人が**今も生きているか**と
    **どこから応募するのか**を確定する。ボードの掲載だけを見て進めると、既に締まった枠に
    出したり、応募できない掲載に時間を使ったりする。
    - **掲載日と最終更新日**を取る（HERP なら `get_job` のメタデータ）。放置期間を出す。
+     求人票に日付が無くても、**多くの ATS は機械可読な形で持っている**——
+     HRMOS は JSON-LD の `datePosted`、BambooHR は `/careers/<id>/detail` の `datePosted`、
+     Workday は `/wday/cxs/…` の `startDate`。取り方は
+     `.claude/skills/find-opportunities/SKILL.md`「掲載日の取り方」を参照。
+     ⚠️ **Wayback Machine は当てにならない**（ATS の個別ページは未クロールが多く、SPA の一覧は
+     シェルのみで求人データが入っていない）。取れないときは「不明」と書き、推測しない。
      ⚠️ 最終更新日は**求人票の本文が編集された日**であって、募集の生死とは別。
    - **一次窓口で生存を確認**する。企業の採用ページに同じ職種が今も載っているか。
      載っていればゴースト求人ではない。
+     機械判定は `python scripts/check_liveness.py --url <URL>`（`alive / closed / unknown`。
+     **`unknown` は終了扱いにしない** — ブラウザで確認する）。
    - **応募導線を確定**する。ボードから応募できるか（HERP なら
      `companyIsApplicationEnabled`）、できなければ自社採用ページか ATS のどれか。
      確定した窓口を `jd_url` に置き、ボードの掲載はコメントで併記に落とす。
@@ -104,6 +119,11 @@ to the user's own positioning — not a sales pitch for the role.
      salary, report_line, team_size, jd_url, applied_date, cv, updated)
      + ポジション概要 / 求める経験 / 魅力 /
      懸念・リスク / 確認チェックリスト / 面接での聞き方メモ / 判断軸 / 選考ログ.
+   - **`treatment:` を埋める**（同じ front-matter 内、任意）。本文に書いた事実だけを転記し、
+     根拠の無い項目は `要確認`（`salary_*` は空）。語彙は AGENTS.md §6、書式は
+     `opportunities/example.md`。書いたら
+     `python scripts/list_pipeline.py --treatment --salary-floor <万円>` で現役案件の中の位置と、
+     次に確認すべき項目（要確認の列）を見る。
    Use `companies/example/research.md` and `opportunities/example.md` as the
    reference format.
 11. **Report** — summarize fit, the top risk, the positioning read, and the decision

@@ -19,11 +19,19 @@ leaves to agent discipline:
   is an integer, round_type and status use the known vocabulary, date is
   YYYY-MM-DD, and each asked[] entry carries a question plus an answered value
   (ok / weak / missed).
+- data/watchlist.yaml (find-opportunities company-first layer): every entry carries
+  company / slug / ats / careers / added, ats is a known ATS, and careers is an
+  http(s) URL — scripts/scan_watchlist.py dispatches on these fields. tier (optional,
+  default domain) is domain / treatment; treatment entries carry corp_no (13-digit
+  法人番号) so scripts/company_treatment.py can look them up exactly.
 - every opportunities/*.md and agents/*.md: slug matches the filename, status uses
   the AGENTS.md vocabulary with no reason smuggled into it, dates are YYYY-MM-DD,
   and a closed opportunity carries outcome (未応募 / 不採用 / 辞退) + closed_reason
   — so 「自分で降りた」 and 「落とされた」 stay countable apart.
-- opportunities/seen.yaml (when present): valid YAML with the required fields.
+- the optional `treatment:` block of opportunities/*.md: known keys, numeric
+  salary/overtime, and the closed vocabularies (unknown facts are 要確認).
+- opportunities/seen.yaml (when present): valid YAML with the required fields,
+  and reasons[] / source drawn from the vocabularies in scripts/funnel_report.py.
 
 Exit code 0 when everything passes, 1 with a per-problem message otherwise.
 
@@ -48,6 +56,7 @@ from company_message_fit import (
     SOURCE_KINDS,
     STRENGTHS,
 )
+from funnel_report import SEEN_REASONS, SEEN_SOURCES
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -65,6 +74,21 @@ OPPORTUNITY_STATUSES = ("検討中", "応募前", "書類選考中", "面接中"
 # post-application 歩留まり (不採用 / applied) can be counted.
 OUTCOMES = ("未応募", "不採用", "辞退")
 AGENT_STATUSES = ("接触", "面談予定", "継続", "休眠", "終了")
+# opportunities/*.md `treatment:` block (AGENTS.md §6). Every key is optional;
+# an unknown fact is 要確認 (salary_* may also be left empty).
+# scripts/list_pipeline.py --treatment sorts on these values.
+UNKNOWN = "要確認"
+TREATMENT_ENUMS = {
+    "commute_ok": (True, False, UNKNOWN),
+    "health_insurance": ("組合健保(付加給付あり)", "組合健保", "協会けんぽ", "その他", UNKNOWN),
+    "dc": ("あり(マッチング可)", "あり", "なし", UNKNOWN),
+    "reemployment_65": ("あり", "なし", UNKNOWN),
+    "education_req": ("なし", "満たす", "満たさない", UNKNOWN),
+}
+TREATMENT_KEYS = ("salary_min", "salary_max", "fixed_overtime_hours",
+                  "overtime_actual", "remote", *TREATMENT_ENUMS, "checked")
+# overtime_actual: 月h の数値、または「20未満」「20程度」のような数値始まりの短い表記。
+OVERTIME_NOTE_RE = re.compile(r"^\d+(\.\d+)?(未満|程度|前後)$")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 # Interview rounds (interviews/*.md). Shared with the prep-interview playbook.
@@ -361,6 +385,56 @@ def check_opportunity(path: Path) -> None:
     if cv and not (ROOT / str(cv).split("#")[0].strip()).exists():
         err(f"{rel}: cv path '{cv}' does not exist")
 
+    if "treatment" in fm:
+        check_treatment(fm["treatment"], rel)
+
+
+def check_treatment(t, rel: str) -> None:
+    """opportunities/<slug>.md `treatment:` — vocabulary and types only."""
+    if not isinstance(t, dict):
+        err(f"{rel}: treatment must be a mapping")
+        return
+    for key in t:
+        if key not in TREATMENT_KEYS:
+            err(f"{rel}: treatment.{key} is not a known key "
+                f"({' / '.join(TREATMENT_KEYS)})")
+
+    def is_num(v) -> bool:
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0
+
+    for key in ("salary_min", "salary_max"):
+        v = t.get(key)
+        if v is not None and not is_num(v):
+            err(f"{rel}: treatment.{key} is '{v}' (expected 万円の数値、不明は空)")
+    if is_num(t.get("salary_min")) and is_num(t.get("salary_max")) \
+            and t["salary_min"] > t["salary_max"]:
+        err(f"{rel}: treatment.salary_min > salary_max")
+
+    v = t.get("fixed_overtime_hours")
+    if v is not None and not (is_num(v) or v in ("裁量", UNKNOWN)):
+        err(f"{rel}: treatment.fixed_overtime_hours is '{v}' "
+            f"(expected 月h の数値 / 裁量 / {UNKNOWN})")
+
+    v = t.get("overtime_actual")
+    if v is not None and not (is_num(v) or v == UNKNOWN
+                              or OVERTIME_NOTE_RE.match(str(v))):
+        err(f"{rel}: treatment.overtime_actual is '{v}' "
+            f"(expected 月h の数値 / 「20未満」等 / {UNKNOWN})")
+
+    v = t.get("remote")
+    if v is not None and not isinstance(v, str):
+        err(f"{rel}: treatment.remote must be a short string")
+
+    for key, allowed in TREATMENT_ENUMS.items():
+        v = t.get(key)
+        # `is` for the booleans: 1 == True would otherwise slip through.
+        if v is not None and not any(v is a if isinstance(a, bool) else v == a
+                                     for a in allowed):
+            err(f"{rel}: treatment.{key} is '{v}' "
+                f"(expected one of {' / '.join(str(a) for a in allowed)})")
+
+    check_day(t.get("checked"), "treatment.checked", rel)
+
 
 def check_agent(path: Path) -> None:
     """agents/<slug>.md — front-matter vocabulary. `（…）` qualifiers are allowed."""
@@ -420,6 +494,64 @@ def check_seen(path: Path) -> bool:
             if not entry.get(field):
                 err(f"{where}: {field} is required")
         check_day(entry.get("date"), "date", where)
+        reasons = entry.get("reasons")
+        if reasons is not None:
+            if not isinstance(reasons, list):
+                err(f"{where}: reasons must be a list")
+            else:
+                for code in reasons:
+                    if code not in SEEN_REASONS:
+                        err(f"{where}: unknown reason '{code}' "
+                            f"(use {', '.join(SEEN_REASONS)})")
+        elif "見送り" in str(entry.get("verdict") or ""):
+            # Warning only: old entries may predate reasons[].
+            print(f"  ? {where}: verdict is 見送り but reasons is missing",
+                  file=sys.stderr)
+        source = entry.get("source")
+        if source is not None and source not in SEEN_SOURCES:
+            err(f"{where}: unknown source '{source}' (use {', '.join(SEEN_SOURCES)})")
+    return True
+
+
+WATCHLIST_ATS = ("herp", "hrmos", "lever", "greenhouse", "recruitee", "html")
+WATCHLIST_TIERS = ("domain", "treatment")  # scripts/scan_watchlist.py picks the title pattern by tier
+
+
+def check_watchlist(path: Path) -> bool:
+    """data/watchlist.yaml — the companies scripts/scan_watchlist.py fetches."""
+    if not path.is_file():
+        return False
+    rel = path.relative_to(ROOT).as_posix()
+    entries = load(path).get("watchlist")
+    if not isinstance(entries, list):
+        err(f"{rel}: top-level 'watchlist' must be a list")
+        return True
+    slugs: set[str] = set()
+    for i, entry in enumerate(entries, start=1):
+        where = f"{rel}[{i}]"
+        if not isinstance(entry, dict):
+            err(f"{where}: expected a mapping, got {type(entry).__name__}")
+            continue
+        for field in ("company", "slug", "ats", "careers", "added"):
+            if not entry.get(field):
+                err(f"{where}: {field} is required")
+        slug = str(entry.get("slug") or "")
+        if slug and not SLUG_RE.match(slug):
+            err(f"{where}: slug '{slug}' must be lowercase kebab-case")
+        if slug in slugs:
+            err(f"{where}: duplicate slug '{slug}'")
+        slugs.add(slug)
+        if entry.get("ats") not in WATCHLIST_ATS:
+            err(f"{where}: ats is '{entry.get('ats')}' (expected one of {' / '.join(WATCHLIST_ATS)})")
+        if not str(entry.get("careers") or "").startswith(("http://", "https://")):
+            err(f"{where}: careers must be an http(s) URL")
+        check_day(entry.get("added"), "added", where)
+        tier = entry.get("tier", "domain")
+        if tier not in WATCHLIST_TIERS:
+            err(f"{where}: tier is '{tier}' (expected one of {' / '.join(WATCHLIST_TIERS)})")
+        corp_no = str(entry.get("corp_no") or "")
+        if tier == "treatment" and not re.fullmatch(r"\d{13}", corp_no):
+            err(f"{where}: tier treatment needs corp_no (13-digit 法人番号), got '{corp_no}'")
     return True
 
 
@@ -457,6 +589,7 @@ def main() -> None:
         check_agent(agent_path)
 
     seen_checked = check_seen(OPPORTUNITIES / "seen.yaml")
+    watchlist_checked = check_watchlist(DATA / "watchlist.yaml")
 
     if errors:
         for e in errors:
@@ -467,7 +600,8 @@ def main() -> None:
           f" + {len(message_files)} company message file(s)"
           f" + {len(interview_files)} interview record(s)"
           f" + {len(opp_files)} opportunity + {len(agent_files)} agent record(s)"
-          f"{' + seen.yaml' if seen_checked else ''})")
+          f"{' + seen.yaml' if seen_checked else ''}"
+          f"{' + watchlist.yaml' if watchlist_checked else ''})")
 
 
 if __name__ == "__main__":

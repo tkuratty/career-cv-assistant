@@ -77,7 +77,8 @@ sample persona** (Taro Yamada / 山田 太郎) in `data/` with the user's real d
 9. **Reset the example records (optional).** `companies/example/`, `opportunities/example.md`
    and `agents/example.md` are format samples the other skills reference. Leave them,
    or tell the user they can delete them once they have real records.
-   `opportunities/seen.yaml` ships empty and is filled by find-opportunities.
+   `opportunities/seen.yaml` and `data/watchlist.yaml` ship empty and are filled by
+   find-opportunities.
 
 10. **Build the first CV.**
    ```

@@ -11,13 +11,27 @@ status: 検討中                     # 検討中 / 応募前 / 書類選考中 
 # closed_date: 2026-01-31
 employment: 正社員
 location: 東京都内
-salary: （要確認）
+salary: 600〜800万（求人票の記載・架空）
 report_line: （要確認）
 team_size: IT 2名
 jd_url: https://example.com/careers/corporate-it
 applied_date:
 cv:                               # tailor-cv で生成したら出力先を記入（例: cv/output/example/）
 updated: 2026-01-01
+# 待遇の構造化（任意。AGENTS.md §6）。本文・求人票に根拠のある値だけを書き、無ければ 要確認
+# （salary_* は不明なら空）。python scripts/list_pipeline.py --treatment が横並びにする。
+treatment:
+  salary_min: 600                 # 万円（求人票のレンジ。不明は空）
+  salary_max: 800
+  fixed_overtime_hours: 0         # 固定／みなし残業の内包時間（月h）。裁量労働は 裁量
+  overtime_actual: 20未満         # 公開されている実残業（月h の数値、または 20未満 / 20程度 / 20前後）
+  remote: 週2出社                 # 自由記述（短く）
+  commute_ok: true                # true / false / 要確認
+  health_insurance: 要確認        # 組合健保(付加給付あり) / 組合健保 / 協会けんぽ / その他 / 要確認
+  dc: 要確認                      # あり(マッチング可) / あり / なし / 要確認
+  reemployment_65: 要確認         # あり / なし / 要確認
+  education_req: なし             # なし（記載なし） / 満たす / 満たさない / 要確認
+  checked: 2026-01-01             # 値を確かめた日
 ---
 
 # コーポレートIT / 情報システム（株式会社サンプルテック）

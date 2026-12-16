@@ -35,13 +35,20 @@ playbook you follow." Use whatever file and web tools you have.
 | `companies/<slug>/messages.yaml` | The company's own messaging (MVV / OKR / 行動指針 / 経営・採用メッセージ) with sources, mapped to the user's highlights as evidence |
 | `agents/<slug>.md` | Recruiter / agency registration |
 | `opportunities/<slug>.md` | A job opportunity (front-matter links to company & generated CV) |
+| `opportunities/archive/<slug>.md` | Where opportunities closed **before applying** (`outcome: 未応募`) are moved. Scripts glob `opportunities/*.md` non-recursively, so archived records drop out of validation and the pipeline view without being deleted. See `opportunities/archive/README.md` |
+| `companies/archive/<slug>/` | Research for archived opportunities — **only when no live opportunity at that company remains** |
 | `interviews/<slug>-r<N>.md` | One interview round: 目的・面接官（公開情報のみ）・語り口・想定質問・逆質問・振り返り。`asked[]` に実際に聞かれた質問を残すと次ラウンドの想定質問に戻る |
 | `scripts/build_cv.py` | data + selection + template → md/pdf/docx |
 | `scripts/validate_data.py` | Machine-check the conventions (ja/en id sync, dates, selection refs, company messages, and interview / opportunity / agent front-matter) |
 | `scripts/company_message_fit.py` | 企業メッセージ × 本人の実績の整合レポート（誇張の上限を明示） |
 | `scripts/interview_brief.py` | 面接前ブリーフ（企業調査 + 企業メッセージ + 提出 CV + 案件の懸念 + **想定質問の自動生成**） |
-| `scripts/list_pipeline.py` | One-command pipeline overview (opportunities with `outcome` + an applied/rejected/withdrew tally, agents, companies, interviews, seen) for dedupe |
+| `scripts/list_pipeline.py` | One-command pipeline overview (opportunities with `outcome` + an applied/rejected/withdrew tally, agents, companies, interviews, seen) for dedupe. `--treatment [--salary-floor N]` compares live opportunities by their `treatment:` block; `--stale DAYS` lists live records that have not moved |
+| `scripts/check_liveness.py` | Fetch each live opportunity's `jd_url` and report `alive / closed / unknown` plus the posted date (`datePosted`) where the ATS exposes it. Read-only; **`unknown` is never "closed"** — open it in a browser. `--diff` prints only verdicts that changed since the previous `--diff` run (state in the git-ignored `.cache/`) |
+| `scripts/funnel_report.py` | Funnel counts (read-only): opportunities by `status × outcome`, 応募数, 書類通過数 (opportunities with an interview record), the stage each 不採用 happened at, and `seen.yaml` by `reasons` / `source` / month. Owns the `reasons` / `source` vocabularies |
+| `scripts/company_treatment.py` | Look up a Japanese company's public 稼働 data (average overtime, paid-leave rate, tenure, retirement / rehire age from しょくばらぼ and 女性活躍DB) by name or 法人番号, with source and as-of date per value. `--candidates` extracts companies under overtime / size thresholds. Bulk files live in the git-ignored `.cache/company_treatment/` — never commit them |
+| `scripts/scan_watchlist.py` | Scan the watchlist's careers pages and print only titles matching the target-role pattern (edit `IT_RE` / `TREATMENT_RE` for your role); ★既知 marks titles already in `opportunities/` or `seen.yaml`. Read-only. `--json`, and `--diff` for titles that appeared / disappeared since the previous `--diff` run (state in the git-ignored `.cache/`) |
 | `scripts/check_pii.py` | Template-only PII guard (run by CI on the upstream repo) |
+| `data/watchlist.yaml` | Optional company-first layer for find-opportunities: on-domain companies with their primary careers page (HERP Hire / HRMOS / Lever / Greenhouse / Recruitee / own page). `tier: treatment` entries carry a 法人番号 for `company_treatment.py`. curl for a 200 before adding |
 | `opportunities/seen.yaml` | Optional log of roles already surfaced/passed on by find-opportunities |
 | `.claude/skills/<name>/SKILL.md` | The workflow playbooks (canonical) |
 | `.codex/prompts/<name>.md` | Codex slash-command wrappers that point to the same playbooks |
@@ -166,6 +173,9 @@ them once they have real records.
       `辞退` (withdrew after applying). Required when `status: 見送り`, empty otherwise.
     - `closed_reason`: one line. The story goes in the 選考ログ section.
     - `closed_date`: `YYYY-MM-DD`, optional.
+    - An opportunity closed as `未応募` may be moved to `opportunities/archive/` (its
+      research to `companies/archive/` when nothing else there is live). Never delete
+      the file; fix `[[...]]` links to the new path.
     The split keeps 「walked away」 and 「was rejected」 countable apart, so the
     post-application hit rate stays visible; a reason inside `status` makes it uncountable.
   - `agents/*.md`: `接触 / 面談予定 / 継続 / 休眠 / 終了`, optionally with a `（…）`
@@ -178,6 +188,29 @@ them once they have real records.
   `scripts/interview_brief.py` re-surfaces `weak`/`missed` as 再出題 in later rounds of
   the same opportunity **and** in other opportunities' rounds of the same `round_type`.
   A round whose `asked[]` is empty loses that knowledge for good.
+- **Structured treatment (`treatment:` in `opportunities/*.md` front-matter)**: lets
+  live opportunities be compared side by side on 待遇. **Every key is optional**; a value
+  the JD or research does not back up is `要確認`, never a guess (`salary_*` may be left
+  empty). `scripts/validate_data.py` checks the vocabulary:
+  - `salary_min` / `salary_max`: 万円 (the JD's range; empty if unknown)
+  - `fixed_overtime_hours`: 固定／みなし残業 included in the salary (月h; `0` if none) /
+    `裁量` / `要確認`
+  - `overtime_actual`: published actual overtime (月h, or `20未満` / `20程度` / `20前後`) / `要確認`
+  - `remote`: short free text / `要確認`
+  - `commute_ok`: `true` / `false` / `要確認`
+  - `health_insurance`: `組合健保(付加給付あり)` / `組合健保` / `協会けんぽ` / `その他` / `要確認`
+    (write the fund's name in the research, not here)
+  - `dc`: `あり(マッチング可)` / `あり` / `なし` / `要確認`
+  - `reemployment_65`: `あり` / `なし` / `要確認`
+  - `education_req`: `なし` (no requirement stated) / `満たす` / `満たさない` / `要確認`
+  - `checked`: the day the values were confirmed (`YYYY-MM-DD`)
+
+  `python scripts/list_pipeline.py --treatment --salary-floor <万円>` sorts live
+  opportunities (not `見送り`) lexicographically: 足切り (salary floor, `education_req`,
+  `commute_ok`) → no 固定残業 → fewest `要確認` — and names the items still `要確認`, i.e.
+  what to ask next to settle the order. No scoring. The floor is passed on the command
+  line rather than stored, in line with `data/retirement-plan.md` keeping amounts out of
+  the repo.
 - **`jd_url` points at the primary application route** — the company's careers page or
   the ATS form the user can actually apply through, not the board listing (keep that as a
   comment). A board's "last updated" is the day the posting text was edited, not proof
@@ -188,6 +221,12 @@ them once they have real records.
   (`introduced_companies`), companies (企業メッセージの収集状況), interviews and
   already-seen roles in one shot — use it for dedupe and 重複応募 checks instead of
   re-reading every record.
+- **Make pass-on reasons countable**: give each `opportunities/seen.yaml` entry
+  `reasons: [code, ...]` (vocabulary: `SEEN_REASONS` in `scripts/funnel_report.py` — edit
+  it to match your own cut-offs) and keep the `verdict` prose. Only tag reasons the
+  verdict states (`user_ng` for the user's own call). `source:` is optional and may be
+  omitted when the URL identifies it. `python scripts/funnel_report.py` shows where
+  roles drop out, so a cut-off that removes most of the market becomes visible.
 - **No exaggeration (binding for 応募書類 and 面接)**: aligning with a company's message
   means choosing which real facts to lead with and borrowing its vocabulary — never
   upgrading the user's scope, role or scale. What the user cannot back up becomes a
