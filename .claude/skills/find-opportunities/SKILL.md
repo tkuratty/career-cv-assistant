@@ -69,6 +69,32 @@ before scraping board HTML** — they return structured fields instead of render
   then `get_user_profile()` first, merge rather than overwrite, show the exact text,
   and get an explicit 「保存してよいですか?」 yes.
 
+### Public treatment data — 企業単位の稼働データ（`scripts/company_treatment.py`）
+求人票から読めない「稼働」（実残業・有休・勤続）を、**企業単位の公的データ**で先に絞る。
+残業や働き方が `positioning.md` / `retirement-plan.md` の軸に入っているときに使う。
+
+```bash
+python scripts/company_treatment.py --refresh        # 一括データを .cache/company_treatment/ に落とす（git 管理外・数十秒）
+python scripts/company_treatment.py <社名|法人番号>    # 値ごとに出典・集計時点を付けて返す
+python scripts/company_treatment.py --candidates     # 本社 --prefs／平均残業 ≤ 20h／従業員 ≥ 1000（閾値はオプションで変更）
+```
+
+| ソース | 可否 | 取得方法・利用条件 | 使える項目 |
+| --- | --- | --- | --- |
+| しょくばらぼ（厚労省 職場情報総合サイト） | **可** | CSV 一括 `shokuba.mhlw.go.jp/shokuba/utilize/download010?lang=JA`（ZIP・Shift_JIS・約 50MB）。案内ページは `/shokuba/utilize/utilize010.do`。`/shokuba/opendata` は直接アクセス禁止を返す（入口ではない） | 平均残業時間（法定時間外＋休日）・月平均所定外労働時間・60h 超の人数・有休取得率／日数・正社員の平均継続勤務年数・平均年齢・定年／継続雇用上限・再雇用の実績・採用ページ URL。**集計時点の列は無い**（企業の公表値） |
+| 女性の活躍推進企業データベース（厚労省） | **可** | オープンデータ `positive-ryouritsu.mhlw.go.jp/positivedb/opendata/download_nb.html?w=99`（全企業・ZIP・UTF-8・約 11MB）。政府標準利用規約 2.0（出典明記・加工の旨を記載） | 平均残業時間・有休取得率・市場区分・**データ集計時点**・最終更新日 |
+| EDINET（有価証券報告書） | API キー必須 | API v2 は `Subscription-Key` 必須（無しで 401）。給与・勤続は書類本体（XBRL）にしかない。キー登録は利用者の判断 | 平均年間給与・平均勤続年数・退職給付（DB/DC）。キーが無ければ EDINET 画面で手で見る |
+| gBizINFO（経産省） | トークン必要 | API・一括ダウンロードともアクセストークン登録が必要。職場情報はしょくばらぼと同源なので優先度は低い | — |
+| 各社の採用ページ・統合報告書 | 手動 | 健保組合名・定年／再雇用・DC は企業ごとに書き方が違う。vet 時に一次情報で確認する | — |
+
+- **数値は「公表値」であって実態の保証ではない。** 範囲（正社員／その他）と集計時点を
+  必ず一緒に読む。「その他」範囲は非正規を含み低く出やすい。**0h** の申告は未入力・
+  誤入力の可能性が高く、候補にしない（`--min-overtime` で落とせる）。
+- **平均年収では絞れない**（EDINET 未接続）。年収の足切りは求人票・有報で個別に行う。
+- 抽出結果から現職・避けたい企業を除く（`--exclude` は社名の正規表現。資本系列の列は無い）。
+- 抽出した企業は watchlist の `tier: treatment` 層に `corp_no`（法人番号）つきで入れる
+  （下記 Watchlist）。数値は watchlist に重複して書かず、`company_treatment.py <corp_no>` で引く。
+
 ### B1. Role-specific job boards
 Use web search / fetch. Ask, per posting, for: company, title, location, salary if
 shown, remote/出社 policy, and the **business domain**.

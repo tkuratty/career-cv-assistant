@@ -43,6 +43,12 @@ to the user's own positioning — not a sales pitch for the role.
      `https://herp.careers/careers/companies/{companySlug}?utm_source=herp_career_mcp`.
    - ⚠️ **Never call `update_user_career_preferences` from this skill.** It writes to the
      user's live HERP profile; vetting is read-only.
+   - **稼働の公的データを先に引く**（日本企業） — `python scripts/company_treatment.py <社名|法人番号>`
+     （初回は `--refresh`）。しょくばらぼ・女性活躍DB の平均残業・有休取得率・平均勤続・
+     定年／継続雇用を**出典と集計時点つき**で `research.md` に写す。求人票に稼働が書いて
+     いなくても、企業単位の値で「残業が読める／読めない」を応募前に分けられる。
+     該当なし・未公表は「未公表」と書き、推測で埋めない。平均年収（EDINET）は
+     API キーが要るので、有価証券報告書を EDINET 画面で手で見る。
    Then use WebSearch/WebFetch for what HERP does not carry: financials/credit rating,
    the local office's role and strategic weight, precedents of closures / layoffs /
    consolidation, and technology/AI posture. Prefer primary sources; note when only
