@@ -41,6 +41,7 @@ playbook you follow." Use whatever file and web tools you have.
 | `scripts/company_message_fit.py` | 企業メッセージ × 本人の実績の整合レポート（誇張の上限を明示） |
 | `scripts/interview_brief.py` | 面接前ブリーフ（企業調査 + 企業メッセージ + 提出 CV + 案件の懸念 + **想定質問の自動生成**） |
 | `scripts/list_pipeline.py` | One-command pipeline overview (opportunities with `outcome` + an applied/rejected/withdrew tally, agents, companies, interviews, seen) for dedupe. `--treatment [--salary-floor N]` compares live opportunities by their `treatment:` block; `--stale DAYS` lists live records that have not moved |
+| `scripts/check_liveness.py` | Fetch each live opportunity's `jd_url` and report `alive / closed / unknown` plus the posted date (`datePosted`) where the ATS exposes it. Read-only; **`unknown` is never "closed"** — open it in a browser. `--diff` prints only verdicts that changed since the previous `--diff` run (state in the git-ignored `.cache/`) |
 | `scripts/check_pii.py` | Template-only PII guard (run by CI on the upstream repo) |
 | `opportunities/seen.yaml` | Optional log of roles already surfaced/passed on by find-opportunities |
 | `.claude/skills/<name>/SKILL.md` | The workflow playbooks (canonical) |

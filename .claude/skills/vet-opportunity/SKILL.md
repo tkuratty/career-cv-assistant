@@ -47,14 +47,23 @@ to the user's own positioning — not a sales pitch for the role.
    the local office's role and strategic weight, precedents of closures / layoffs /
    consolidation, and technology/AI posture. Prefer primary sources; note when only
    secondary sources exist. **Never invent facts or figures** — mark unknowns as
-   "要確認".
+   "要確認". When HERP and another source disagree, **record both and mark 要確認**
+   rather than silently picking one.
 2. **掲載鮮度と応募導線の確認** — 応募判断の前に、その求人が**今も生きているか**と
    **どこから応募するのか**を確定する。ボードの掲載だけを見て進めると、既に締まった枠に
    出したり、応募できない掲載に時間を使ったりする。
    - **掲載日と最終更新日**を取る（HERP なら `get_job` のメタデータ）。放置期間を出す。
+     求人票に日付が無くても、**多くの ATS は機械可読な形で持っている**——
+     HRMOS は JSON-LD の `datePosted`、BambooHR は `/careers/<id>/detail` の `datePosted`、
+     Workday は `/wday/cxs/…` の `startDate`。取り方は
+     `.claude/skills/find-opportunities/SKILL.md`「掲載日の取り方」を参照。
+     ⚠️ **Wayback Machine は当てにならない**（ATS の個別ページは未クロールが多く、SPA の一覧は
+     シェルのみで求人データが入っていない）。取れないときは「不明」と書き、推測しない。
      ⚠️ 最終更新日は**求人票の本文が編集された日**であって、募集の生死とは別。
    - **一次窓口で生存を確認**する。企業の採用ページに同じ職種が今も載っているか。
      載っていればゴースト求人ではない。
+     機械判定は `python scripts/check_liveness.py --url <URL>`（`alive / closed / unknown`。
+     **`unknown` は終了扱いにしない** — ブラウザで確認する）。
    - **応募導線を確定**する。ボードから応募できるか（HERP なら
      `companyIsApplicationEnabled`）、できなければ自社採用ページか ATS のどれか。
      確定した窓口を `jd_url` に置き、ボードの掲載はコメントで併記に落とす。

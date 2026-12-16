@@ -24,6 +24,8 @@ a clean primary link per role, ready to hand to `vet-opportunity`.
    agents' `introduced_companies`, and `opportunities/seen.yaml` (roles already
    surfaced/passed on). Use it to **dedupe**: don't re-surface roles already
    introduced, applied to, 見送り, or previously shown in a shortlist.
+   滞留の棚卸しは `python scripts/list_pipeline.py --stale 30` → `python scripts/check_liveness.py`
+   （`unknown` は終了扱いにしない）。
 
 ## Sources & how to use them
 
@@ -170,6 +172,39 @@ filter (use them only on explicit request).
    and a one-line why/risk.
 6. **Hand off** — offer to run `vet-opportunity` on the top pick(s) and `tailor-cv`
    once a target is chosen.
+
+## 掲載日の取り方（求人票に日付が無いとき）
+
+「この枠はいつから空いているか」は `vet-opportunity` の確認チェックリスト①の中身であり、
+**古い＝終了ではない**が、**1年開いている枠は聞くべきことが変わる**。
+求人票に掲載日が無くても、多くの ATS は機械可読な形で持っている。
+
+**⚠️ Wayback Machine は当てにならない**（2026-08 に実測）:
+- ATS の個別求人ページ（BambooHR・HRMOS）は**スナップショットが 0 件**のことが多い。
+- SPA の一覧ページはスナップショットがあっても**中身はシェルだけ**で、求人データが入っていない。
+- そもそも Wayback が答えるのは「いつアーカイブされたか」であって「いつ募集が開いたか」ではない。
+  **無いことは何の証明にもならない**（クローラが来ていないだけ）。
+
+代わりに、**この順で当てる**:
+
+1. **求人票の明示** — "Posted Date" を表示する採用サイトもある。まずページを見る。
+2. **JSON-LD の `datePosted`**（Google しごと検索向けの構造化データ）。HRMOS・HERP・
+   Talentio・Ashby などが出している。curl して grep するだけでよい:
+   ```bash
+   curl -sL "https://hrmos.co/pages/<company>/jobs/<id>" | grep -o '"datePosted"[^,]*'
+   ```
+   `python scripts/check_liveness.py --url <URL>` も同じ値を `posted` 列に出す。
+3. **ATS の JSON API** — BambooHR は `/careers/<id>/detail` が `datePosted` を返す
+   （`curl -sL -H "Accept: application/json" "https://<company>.bamboohr.com/careers/<id>/detail"`、
+   `/careers/list` で全求人）。Workday は `/wday/cxs/<tenant>/<site>/job/<path>` が `startDate`、
+   Lever は `api.lever.co/v0/postings/<site>/<id>` の `createdAt`、Greenhouse は
+   `boards-api.greenhouse.io/v1/boards/<board>/jobs/<id>` の `first_published`。
+4. **取れないこともある** — JSON-LD も API も日付を持たない採用サイトはある。その場合は
+   「不明」と書き、面接で聞く。**推測で「新しい」「古い」と書かない。**
+
+⚠️ `datePosted` は **ATS が記録した初回公開日**であって、「ずっと開いていた」のか
+「一度閉じて再掲したか」は区別できない。経過期間は**そのまま減点にせず、チェックリスト①の
+質問に変換する**——「この枠はいつから空いていますか」「募集背景（増員／欠員／再編）は今も有効ですか」。
 
 ## Rules
 - **Anchor to `data/positioning.md`.** Rank by "can the user keep building here" — not by
