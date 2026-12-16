@@ -104,6 +104,11 @@ to the user's own positioning — not a sales pitch for the role.
      salary, report_line, team_size, jd_url, applied_date, cv, updated)
      + ポジション概要 / 求める経験 / 魅力 /
      懸念・リスク / 確認チェックリスト / 面接での聞き方メモ / 判断軸 / 選考ログ.
+   - **`treatment:` を埋める**（同じ front-matter 内、任意）。本文に書いた事実だけを転記し、
+     根拠の無い項目は `要確認`（`salary_*` は空）。語彙は AGENTS.md §6、書式は
+     `opportunities/example.md`。書いたら
+     `python scripts/list_pipeline.py --treatment --salary-floor <万円>` で現役案件の中の位置と、
+     次に確認すべき項目（要確認の列）を見る。
    Use `companies/example/research.md` and `opportunities/example.md` as the
    reference format.
 11. **Report** — summarize fit, the top risk, the positioning read, and the decision

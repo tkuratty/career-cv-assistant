@@ -23,6 +23,8 @@ leaves to agent discipline:
   the AGENTS.md vocabulary with no reason smuggled into it, dates are YYYY-MM-DD,
   and a closed opportunity carries outcome (未応募 / 不採用 / 辞退) + closed_reason
   — so 「自分で降りた」 and 「落とされた」 stay countable apart.
+- the optional `treatment:` block of opportunities/*.md: known keys, numeric
+  salary/overtime, and the closed vocabularies (unknown facts are 要確認).
 - opportunities/seen.yaml (when present): valid YAML with the required fields.
 
 Exit code 0 when everything passes, 1 with a per-problem message otherwise.
@@ -65,6 +67,21 @@ OPPORTUNITY_STATUSES = ("検討中", "応募前", "書類選考中", "面接中"
 # post-application 歩留まり (不採用 / applied) can be counted.
 OUTCOMES = ("未応募", "不採用", "辞退")
 AGENT_STATUSES = ("接触", "面談予定", "継続", "休眠", "終了")
+# opportunities/*.md `treatment:` block (AGENTS.md §6). Every key is optional;
+# an unknown fact is 要確認 (salary_* may also be left empty).
+# scripts/list_pipeline.py --treatment sorts on these values.
+UNKNOWN = "要確認"
+TREATMENT_ENUMS = {
+    "commute_ok": (True, False, UNKNOWN),
+    "health_insurance": ("組合健保(付加給付あり)", "組合健保", "協会けんぽ", "その他", UNKNOWN),
+    "dc": ("あり(マッチング可)", "あり", "なし", UNKNOWN),
+    "reemployment_65": ("あり", "なし", UNKNOWN),
+    "education_req": ("なし", "満たす", "満たさない", UNKNOWN),
+}
+TREATMENT_KEYS = ("salary_min", "salary_max", "fixed_overtime_hours",
+                  "overtime_actual", "remote", *TREATMENT_ENUMS, "checked")
+# overtime_actual: 月h の数値、または「20未満」「20程度」のような数値始まりの短い表記。
+OVERTIME_NOTE_RE = re.compile(r"^\d+(\.\d+)?(未満|程度|前後)$")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 # Interview rounds (interviews/*.md). Shared with the prep-interview playbook.
@@ -360,6 +377,56 @@ def check_opportunity(path: Path) -> None:
     cv = fm.get("cv")
     if cv and not (ROOT / str(cv).split("#")[0].strip()).exists():
         err(f"{rel}: cv path '{cv}' does not exist")
+
+    if "treatment" in fm:
+        check_treatment(fm["treatment"], rel)
+
+
+def check_treatment(t, rel: str) -> None:
+    """opportunities/<slug>.md `treatment:` — vocabulary and types only."""
+    if not isinstance(t, dict):
+        err(f"{rel}: treatment must be a mapping")
+        return
+    for key in t:
+        if key not in TREATMENT_KEYS:
+            err(f"{rel}: treatment.{key} is not a known key "
+                f"({' / '.join(TREATMENT_KEYS)})")
+
+    def is_num(v) -> bool:
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0
+
+    for key in ("salary_min", "salary_max"):
+        v = t.get(key)
+        if v is not None and not is_num(v):
+            err(f"{rel}: treatment.{key} is '{v}' (expected 万円の数値、不明は空)")
+    if is_num(t.get("salary_min")) and is_num(t.get("salary_max")) \
+            and t["salary_min"] > t["salary_max"]:
+        err(f"{rel}: treatment.salary_min > salary_max")
+
+    v = t.get("fixed_overtime_hours")
+    if v is not None and not (is_num(v) or v in ("裁量", UNKNOWN)):
+        err(f"{rel}: treatment.fixed_overtime_hours is '{v}' "
+            f"(expected 月h の数値 / 裁量 / {UNKNOWN})")
+
+    v = t.get("overtime_actual")
+    if v is not None and not (is_num(v) or v == UNKNOWN
+                              or OVERTIME_NOTE_RE.match(str(v))):
+        err(f"{rel}: treatment.overtime_actual is '{v}' "
+            f"(expected 月h の数値 / 「20未満」等 / {UNKNOWN})")
+
+    v = t.get("remote")
+    if v is not None and not isinstance(v, str):
+        err(f"{rel}: treatment.remote must be a short string")
+
+    for key, allowed in TREATMENT_ENUMS.items():
+        v = t.get(key)
+        # `is` for the booleans: 1 == True would otherwise slip through.
+        if v is not None and not any(v is a if isinstance(a, bool) else v == a
+                                     for a in allowed):
+            err(f"{rel}: treatment.{key} is '{v}' "
+                f"(expected one of {' / '.join(str(a) for a in allowed)})")
+
+    check_day(t.get("checked"), "treatment.checked", rel)
 
 
 def check_agent(path: Path) -> None:

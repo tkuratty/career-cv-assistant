@@ -40,7 +40,7 @@ playbook you follow." Use whatever file and web tools you have.
 | `scripts/validate_data.py` | Machine-check the conventions (ja/en id sync, dates, selection refs, company messages, and interview / opportunity / agent front-matter) |
 | `scripts/company_message_fit.py` | 企業メッセージ × 本人の実績の整合レポート（誇張の上限を明示） |
 | `scripts/interview_brief.py` | 面接前ブリーフ（企業調査 + 企業メッセージ + 提出 CV + 案件の懸念 + **想定質問の自動生成**） |
-| `scripts/list_pipeline.py` | One-command pipeline overview (opportunities with `outcome` + an applied/rejected/withdrew tally, agents, companies, interviews, seen) for dedupe |
+| `scripts/list_pipeline.py` | One-command pipeline overview (opportunities with `outcome` + an applied/rejected/withdrew tally, agents, companies, interviews, seen) for dedupe. `--treatment [--salary-floor N]` compares live opportunities by their `treatment:` block; `--stale DAYS` lists live records that have not moved |
 | `scripts/check_pii.py` | Template-only PII guard (run by CI on the upstream repo) |
 | `opportunities/seen.yaml` | Optional log of roles already surfaced/passed on by find-opportunities |
 | `.claude/skills/<name>/SKILL.md` | The workflow playbooks (canonical) |
@@ -178,6 +178,29 @@ them once they have real records.
   `scripts/interview_brief.py` re-surfaces `weak`/`missed` as 再出題 in later rounds of
   the same opportunity **and** in other opportunities' rounds of the same `round_type`.
   A round whose `asked[]` is empty loses that knowledge for good.
+- **Structured treatment (`treatment:` in `opportunities/*.md` front-matter)**: lets
+  live opportunities be compared side by side on 待遇. **Every key is optional**; a value
+  the JD or research does not back up is `要確認`, never a guess (`salary_*` may be left
+  empty). `scripts/validate_data.py` checks the vocabulary:
+  - `salary_min` / `salary_max`: 万円 (the JD's range; empty if unknown)
+  - `fixed_overtime_hours`: 固定／みなし残業 included in the salary (月h; `0` if none) /
+    `裁量` / `要確認`
+  - `overtime_actual`: published actual overtime (月h, or `20未満` / `20程度` / `20前後`) / `要確認`
+  - `remote`: short free text / `要確認`
+  - `commute_ok`: `true` / `false` / `要確認`
+  - `health_insurance`: `組合健保(付加給付あり)` / `組合健保` / `協会けんぽ` / `その他` / `要確認`
+    (write the fund's name in the research, not here)
+  - `dc`: `あり(マッチング可)` / `あり` / `なし` / `要確認`
+  - `reemployment_65`: `あり` / `なし` / `要確認`
+  - `education_req`: `なし` (no requirement stated) / `満たす` / `満たさない` / `要確認`
+  - `checked`: the day the values were confirmed (`YYYY-MM-DD`)
+
+  `python scripts/list_pipeline.py --treatment --salary-floor <万円>` sorts live
+  opportunities (not `見送り`) lexicographically: 足切り (salary floor, `education_req`,
+  `commute_ok`) → no 固定残業 → fewest `要確認` — and names the items still `要確認`, i.e.
+  what to ask next to settle the order. No scoring. The floor is passed on the command
+  line rather than stored, in line with `data/retirement-plan.md` keeping amounts out of
+  the repo.
 - **`jd_url` points at the primary application route** — the company's careers page or
   the ATS form the user can actually apply through, not the board listing (keep that as a
   comment). A board's "last updated" is the day the posting text was edited, not proof
