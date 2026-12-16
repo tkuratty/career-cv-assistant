@@ -59,6 +59,15 @@ sample persona** (Taro Yamada / 山田 太郎) in `data/` with the user's real d
    likes/dislikes, compensation floor/target, must-checks, dealbreakers, decision axis.
    Rewrite each section in the user's words, replacing the sample guidance. This file
    is the axis every other skill reads first — spend time here.
+   Then derive **`data/search.yaml`** from the same interview — the values the sourcing
+   tools need as data rather than prose: `search_keywords` (the words the user's target
+   role is posted under, Japanese and English), `title_patterns.domain` (job titles that
+   mean that role — include the other names companies use for it) and optionally
+   `title_patterns.treatment` (a wider net), `commute_prefs` (都道府県 of the commute
+   area), and `extra_seen_reasons` if the user has role-specific reasons to pass on a
+   role. Show the user the title patterns against a few real-looking titles (hit / miss)
+   before saving; a short English token like `IT` needs `(?<![A-Za-z])` to avoid
+   matching inside other words.
 
 7. **Agent policy** → `data/agent-policy.md`
    Fill the `〈…〉` placeholders (salary floor, etc.). The principles are generic and
@@ -92,6 +101,8 @@ sample persona** (Taro Yamada / 山田 太郎) in `data/` with the user's real d
 ## Done when
 - `data/*.yaml` and the two policy docs contain the user's real information (no
   "山田 太郎 / Taro Yamada / example.com" left), and
+- `data/search.yaml` describes the user's own target role and area (not the sample
+  persona's corporate-IT / Tokyo values, unless that is really their target), and
 - `python scripts/validate_data.py` passes (ja/en id sync, date formats, tags), and
 - `python scripts/build_cv.py --lang <ja|en> --formats md` builds a CV that reads
   correctly.

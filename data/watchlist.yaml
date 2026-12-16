@@ -3,8 +3,7 @@
 # キーワード検索は、自分の検索語で**タイトルが付いた**求人しか拾えない。狙う業界の企業は
 # 同じ職種を別の語で出すことが多い（例: 情シスを「IT Systems Manager」「IT担当」で募集する）。
 # ここに並べた企業の採用ページを `python scripts/scan_watchlist.py` が走査し、
-# 狙う職種のパターン（scripts/scan_watchlist.py の IT_RE / TREATMENT_RE。自分の職種に合わせて
-# 書き換える）に当たる掲載だけを出す。ここに載っていること自体は順位を上げる理由にならない。
+# 狙う職種のパターン（data/search.yaml の title_patterns）に当たる掲載だけを出す。ここに載っていること自体は順位を上げる理由にならない。
 #
 # 追加ルール:
 # - 一次窓口（自社 ATS）の URL を書く。ボードの掲載ページは書かない。
@@ -15,9 +14,9 @@
 # - 自社採用ページが外部 ATS へリンクしているだけなら、**リンク先の ATS を登録する**。
 #   JS で描画される ATS は html 走査では何も取れない。
 # - 追加前に curl で 200 を確認する。
-# - `tier`（任意、既定 domain）: domain = 業界・ドメインで選んだ企業（IT_RE で拾う）／
+# - `tier`（任意、既定 domain）: domain = 業界・ドメインで選んだ企業（title_patterns.domain で拾う）／
 #   treatment = `scripts/company_treatment.py --candidates` の公的な稼働データで選んだ企業
-#   （TREATMENT_RE の広い網で拾う）。treatment は `corp_no`（法人番号 13 桁）が必須。
+#   （domain に title_patterns.treatment を足した広い網で拾う）。treatment は `corp_no`（法人番号 13 桁）が必須。
 #   稼働の数値はここに書かず、`company_treatment.py <corp_no>` で引く。
 # - 通勤圏外の企業は `location` に明記して残してよい（リモート可の求人が出る場合がある）。
 #

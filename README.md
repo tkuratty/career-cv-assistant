@@ -233,6 +233,9 @@ python scripts/company_treatment.py <社名|法人番号>    # public overtime /
 - `check_liveness.py` reads the posted date from JSON-LD / ATS APIs where available, and
   treats anything it cannot read as `unknown` — never as closed.
 - Roles dropped before applying can move to `opportunities/archive/`.
+- The target role and area live in `data/search.yaml` (search keywords, job-title
+  patterns, commute prefectures) — `setup-profile` fills it, so the same tools work for
+  any role. The shipped values are the sample persona's corporate-IT / Tokyo search.
 
 🇯🇵 案件が増えてきたら、待遇の横並び（`--treatment`）・滞留（`--stale`）・求人の生存確認・
 見送り理由の集計・監視企業の走査・公的な稼働データの参照で、パイプラインの状態を確かめます。

@@ -8,8 +8,8 @@ instead: it fetches each watchlist company's own ATS page, keeps only titles tha
 match the role pattern, and marks the ones already recorded in opportunities/ or
 opportunities/seen.yaml.
 
-The title patterns (IT_RE / TREATMENT_RE below) are tuned for the sample persona's
-target, corporate IT / 情報システム. **Edit them for your own target role.**
+The title patterns come from `title_patterns` in data/search.yaml (the sample
+persona's are corporate IT / 情報システム) — set them for your own target role there.
 
 Per-ATS extraction:
 - herp   : HERP Hire public page (herp.careers/v1/<slug>) — <a href><h2>title</h2></a>
@@ -24,9 +24,9 @@ Per-ATS extraction:
            as 取得不可・手動確認, never as 該当なし.
 
 Tiers (`tier` in the watchlist; default domain) switch the title pattern:
-- domain    : role-shaped titles only (IT_RE) — companies picked for their domain.
-- treatment : a wider net (TREATMENT_RE = IT_RE plus IT企画／基幹／ERP／DX推進／業務改革 等)
-              for companies picked by public overtime data
+- domain    : title_patterns.domain only — companies picked for their domain.
+- treatment : a wider net (title_patterns.domain + title_patterns.treatment) for
+              companies picked by public overtime data
               (scripts/company_treatment.py --candidates) rather than by domain.
 
 Read-only: it fetches and prints. Nothing is written — except with --diff, which
@@ -55,6 +55,8 @@ from pathlib import Path
 
 import yaml
 
+import search_profile
+
 ROOT = Path(__file__).resolve().parent.parent
 WATCHLIST = ROOT / "data" / "watchlist.yaml"
 OPPORTUNITIES = ROOT / "opportunities"
@@ -64,25 +66,7 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
 JSON_ATS = ("lever", "greenhouse", "recruitee")
 TIMEOUT = 20
 
-# Titles that mean "corporate IT" in the wild (the sample persona's target — replace
-# for your own role). Deliberately wide: companies write IT Systems Manager / IT担当 /
-# Corporate Engineer, not 情シス.
-# "IT" is anchored with a lookbehind instead of \b: requisition prefixes such as
-# "309_IT担当" put a word character right before "IT", so \b never fires there.
-IT_RE = re.compile(
-    r"情シス|情報システム|社内\s*(?:SE|IT)|コーポレート\s*(?:IT|エンジニア)|"
-    r"\bCorporate\s*(?:IT|Engineer|Security)|(?<![A-Za-z])IT\s*(?:Systems?|Manager|Administrator|"
-    r"Infrastructure|Operations|Support|Analyst|担当|インフラ|管理)|ITアドミン",
-    re.IGNORECASE,
-)
-# treatment tier: a wider net — anything on the 社内IT / 基幹 / 業務改革 side, not only 情シス titles.
-TREATMENT_RE = re.compile(
-    IT_RE.pattern
-    + r"|(?<![A-Za-z])IT\s*(?:企画|戦略|推進)|システム企画|基幹|(?<![A-Za-z])(?:SAP|ERP)(?![A-Za-z])|"
-    r"(?<![A-Za-z])DX|デジタル\s*(?:推進|変革|戦略|企画)|業務改革|業務改善|業務プロセス",
-    re.IGNORECASE,
-)
-TIER_RE = {"domain": IT_RE, "treatment": TREATMENT_RE}
+# Title patterns per tier come from data/search.yaml (title_patterns) — see search_profile.py.
 # An html page with less visible text than this is rendered client-side (or only links out).
 MIN_HTML_TEXT = 300
 # <a href="…"> … <h2>title</h2> … </a> — HERP Hire and HRMOS both render job cards this way.
@@ -233,7 +217,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Scan watchlist careers pages for target-role openings.")
     ap.add_argument("--all", action="store_true", help="print every title, not only pattern matches")
     ap.add_argument("--only", help="comma-separated slugs to scan")
-    ap.add_argument("--tier", choices=sorted(TIER_RE), help="scan only this tier (default: all)")
+    ap.add_argument("--tier", choices=search_profile.TIERS, help="scan only this tier (default: all)")
     ap.add_argument("--json", action="store_true", help="print the result as JSON")
     ap.add_argument("--diff", nargs="?", const=str(DEFAULT_STATE), metavar="STATE",
                     help="print only titles that appeared / disappeared since the previous run, "
@@ -250,12 +234,13 @@ def main() -> None:
     if args.tier:
         entries = [e for e in entries if e.get("tier", "domain") == args.tier]
 
+    tier_re = search_profile.title_patterns(search_profile.load()) if entries else {}
     known = known_titles()
     total_hits = 0
     unreadable = 0
     for e in entries:
         tier = e.get("tier", "domain")
-        pattern = TIER_RE[tier]
+        pattern = tier_re[tier]
         label = f"{e['company']} [{e['slug']}] ({tier}／{e.get('domain', '')}／{e.get('location', '')})"
         try:
             if e["ats"] in JSON_ATS:

@@ -24,6 +24,10 @@ leaves to agent discipline:
   http(s) URL — scripts/scan_watchlist.py dispatches on these fields. tier (optional,
   default domain) is domain / treatment; treatment entries carry corp_no (13-digit
   法人番号) so scripts/company_treatment.py can look them up exactly.
+- data/search.yaml (target role and area for the sourcing tools): known keys,
+  search_keywords / commute_prefs are lists of strings, title_patterns.domain is a
+  non-empty list of regexes that compile, extra_seen_reasons codes are snake_case
+  and do not shadow the built-in ones.
 - every opportunities/*.md and agents/*.md: slug matches the filename, status uses
   the AGENTS.md vocabulary with no reason smuggled into it, dates are YYYY-MM-DD,
   and a closed opportunity carries outcome (未応募 / 不採用 / 辞退) + closed_reason
@@ -57,6 +61,8 @@ from company_message_fit import (
     STRENGTHS,
 )
 from funnel_report import SEEN_REASONS, SEEN_SOURCES
+import funnel_report
+import search_profile
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -555,6 +561,65 @@ def check_watchlist(path: Path) -> bool:
     return True
 
 
+SEARCH_KEYS = ("role", "search_keywords", "title_patterns", "commute_prefs", "extra_seen_reasons")
+PREF_RE = re.compile(r"^.+[都道府県]$")
+
+
+def check_search_profile(path: Path) -> bool:
+    """data/search.yaml — role- and area-specific values read by the sourcing scripts."""
+    if not path.is_file():
+        return False
+    rel = path.relative_to(ROOT).as_posix()
+    try:
+        doc = load(path)
+    except yaml.YAMLError as exc:
+        err(f"{rel}: not valid YAML ({exc})")
+        return True
+    for key in doc:
+        if key not in SEARCH_KEYS:
+            err(f"{rel}: '{key}' is not a known key ({' / '.join(SEARCH_KEYS)})")
+
+    def str_list(value, where: str) -> list:
+        if value is None:
+            return []
+        if not isinstance(value, list) or not all(isinstance(v, str) and v for v in value):
+            err(f"{rel}: {where} must be a list of non-empty strings")
+            return []
+        return value
+
+    str_list(doc.get("search_keywords"), "search_keywords")
+    for pref in str_list(doc.get("commute_prefs"), "commute_prefs"):
+        if not PREF_RE.match(pref):
+            err(f"{rel}: commute_prefs '{pref}' is not a 都道府県 name (e.g. 東京都)")
+
+    pats = doc.get("title_patterns")
+    if not isinstance(pats, dict):
+        err(f"{rel}: title_patterns must be a mapping with domain (and optional treatment)")
+    else:
+        for tier in pats:
+            if tier not in search_profile.TIERS:
+                err(f"{rel}: title_patterns.{tier} is not a tier ({' / '.join(search_profile.TIERS)})")
+        if not pats.get("domain"):
+            err(f"{rel}: title_patterns.domain must list at least one pattern")
+        for tier in search_profile.TIERS:
+            for pat in str_list(pats.get(tier), f"title_patterns.{tier}"):
+                try:
+                    re.compile(pat)
+                except re.error as exc:
+                    err(f"{rel}: title_patterns.{tier} '{pat}' is not a valid regex ({exc})")
+
+    extra = doc.get("extra_seen_reasons") or {}
+    if not isinstance(extra, dict):
+        err(f"{rel}: extra_seen_reasons must be a mapping of code: 説明")
+    else:
+        for code in extra:
+            if not re.fullmatch(r"[a-z][a-z0-9_]*", str(code)):
+                err(f"{rel}: extra_seen_reasons code '{code}' must be snake_case")
+            if code in funnel_report.BASE_SEEN_REASONS:
+                err(f"{rel}: extra_seen_reasons code '{code}' is already a built-in reason")
+    return True
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Validate data/ and selection files.")
     ap.add_argument("--selection", type=Path, action="append", default=[],
@@ -590,6 +655,7 @@ def main() -> None:
 
     seen_checked = check_seen(OPPORTUNITIES / "seen.yaml")
     watchlist_checked = check_watchlist(DATA / "watchlist.yaml")
+    search_checked = check_search_profile(search_profile.PATH)
 
     if errors:
         for e in errors:
@@ -601,7 +667,8 @@ def main() -> None:
           f" + {len(interview_files)} interview record(s)"
           f" + {len(opp_files)} opportunity + {len(agent_files)} agent record(s)"
           f"{' + seen.yaml' if seen_checked else ''}"
-          f"{' + watchlist.yaml' if watchlist_checked else ''})")
+          f"{' + watchlist.yaml' if watchlist_checked else ''}"
+          f"{' + search.yaml' if search_checked else ''})")
 
 
 if __name__ == "__main__":

@@ -43,6 +43,8 @@ import zipfile
 from datetime import date
 from pathlib import Path
 
+import search_profile
+
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CACHE = ROOT / ".cache" / "company_treatment"
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
@@ -124,9 +126,6 @@ EDINET_NOTE = ("取得不可 — EDINET API v2 は Subscription-Key 必須（本
                "有価証券報告書「従業員の状況」を EDINET 画面で手で確認する: "
                "https://disclosure2.edinet-fsa.go.jp/")
 
-# --candidates の既定の通勤圏（サンプル人物の「東京都内」に合わせた 1都3県）。自分の通勤圏は
-# --prefs で渡す。本社所在地の都道府県でしか判定できない点に注意。
-COMMUTE_PREFS = ("東京都", "神奈川県", "埼玉県", "千葉県")
 
 
 def norm(s: str) -> str:
@@ -319,7 +318,7 @@ def main() -> None:
     ap.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE, help=f"キャッシュ置き場（既定 {DEFAULT_CACHE.relative_to(ROOT)}）")
     ap.add_argument("--limit", type=int, help="表示する社数の上限（既定: 社名検索 5／候補抽出 200）")
     ap.add_argument("--candidates", action="store_true", help="treatment 層の候補を閾値で抽出する")
-    ap.add_argument("--prefs", default=",".join(COMMUTE_PREFS), help="本社都道府県（カンマ区切り）")
+    ap.add_argument("--prefs", help="本社都道府県（カンマ区切り）。既定は data/search.yaml の commute_prefs")
     ap.add_argument("--max-overtime", type=float, default=20.0, help="平均残業時間の上限（h/月）")
     ap.add_argument("--min-overtime", type=float, default=None, help="平均残業時間の下限（任意）")
     ap.add_argument("--min-employees", type=int, default=1000, help="従業員数の下限")
@@ -332,6 +331,10 @@ def main() -> None:
         refresh(args.cache_dir)
     if args.candidates:
         args.limit = args.limit or 200
+        # 通勤圏は本社所在地の都道府県でしか判定できない点に注意。
+        args.prefs = args.prefs or ",".join(search_profile.load().get("commute_prefs") or [])
+        if not args.prefs:
+            sys.exit("--prefs を指定するか、data/search.yaml に commute_prefs を書いてください")
         candidates(args.cache_dir, args)
     elif args.query:
         sys.exit(show(args.query, args.cache_dir, args.limit or 5))

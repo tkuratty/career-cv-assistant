@@ -1,0 +1,58 @@
+# 求人探索の設定（狙う職種と地域）。find-opportunities と探索スクリプトが読む。
+#
+# 職種・地域に依存する値をスクリプトから外に出したもの。ここを書き換えれば、同じ道具が
+# どの職種でも使える。`setup-profile` が対話で作る。
+#
+# - search_keywords: 求人ボード・HERP・`site:` 検索で使う語（find-opportunities が読む）。
+#   単語ごとに 1 つ。日本語と英語の両方を入れておくと外資・英語求人にも届く。
+# - title_patterns: `scripts/scan_watchlist.py` が採用ページの求人タイトルを判定する正規表現
+#   （大文字小文字は区別しない）。ふつうの語はそのまま書けばよい。
+#     domain    — watchlist の tier: domain（業界で選んだ企業）で使う、狙う職種そのもの。
+#     treatment — tier: treatment（稼働データで選んだ企業）では domain に**追加して**使う広めの網。
+#   ⚠️ 英字の短い語（例 IT）は単語の一部にも当たる。`(?<![A-Za-z])IT` のように前後を区切る。
+# - commute_prefs: 通勤圏の都道府県。`scripts/company_treatment.py --candidates` の既定値
+#   （本社所在地でしか判定できない点に注意）。
+# - extra_seen_reasons: `opportunities/seen.yaml` の reasons に、職種固有の見送り理由コードを
+#   足すとき（コード: 説明）。共通のコードは scripts/funnel_report.py の SEEN_REASONS。
+#
+# 編集したら `python scripts/validate_data.py` を実行する（正規表現の構文も検証する）。
+#
+# 以下はサンプル人物（山田 太郎、コーポレートIT／情報システム、東京都内）の記入例。
+
+role: コーポレートIT / 情報システム     # メモ（スクリプトは読まない）
+
+search_keywords:
+  - 情報システム
+  - コーポレートIT
+  - 社内SE
+  - 社内IT
+  - Corporate IT
+  - Corporate Engineer
+  - IT Manager
+  - Head of IT
+
+title_patterns:
+  domain:
+    - 情シス
+    - 情報システム
+    - '社内\s*(?:SE|IT)'
+    - 'コーポレート\s*(?:IT|エンジニア)'
+    - '\bCorporate\s*(?:IT|Engineer|Security)'
+    # 「309_IT担当」のような番号付きタイトルでは \b が効かないので後読みで区切る
+    - '(?<![A-Za-z])IT\s*(?:Systems?|Manager|Administrator|Infrastructure|Operations|Support|Analyst|担当|インフラ|管理)'
+    - ITアドミン
+  treatment:
+    - '(?<![A-Za-z])IT\s*(?:企画|戦略|推進)'
+    - システム企画
+    - 基幹
+    - '(?<![A-Za-z])(?:SAP|ERP)(?![A-Za-z])'
+    - '(?<![A-Za-z])DX'
+    - 'デジタル\s*(?:推進|変革|戦略|企画)'
+    - 業務改革
+    - 業務改善
+    - 業務プロセス
+
+commute_prefs: [東京都, 神奈川県, 埼玉県, 千葉県]
+
+extra_seen_reasons: {}
+#  例: { helpdesk_only: "ヘルプデスク専任" }
