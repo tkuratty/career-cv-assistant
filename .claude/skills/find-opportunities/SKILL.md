@@ -69,6 +69,41 @@ before scraping board HTML** — they return structured fields instead of render
   then `get_user_profile()` first, merge rather than overwrite, show the exact text,
   and get an explicit 「保存してよいですか?」 yes.
 
+### Watchlist — company-first scan (`data/watchlist.yaml` + `scripts/scan_watchlist.py`)
+Keyword search only finds what is *titled* with the user's keywords. Companies in the
+target domain often post the same role under another name (a 情シス role as
+**"IT Systems Manager"**, **"IT担当"** or **"IT Administrator"**), so they surface only
+by accident. The watchlist goes company-first: a curated list of on-domain companies
+with their **primary ATS page**, scanned for role-shaped titles. The title patterns live
+in `scripts/scan_watchlist.py` (`IT_RE` / `TREATMENT_RE`) and are tuned for the sample
+persona's corporate-IT target — **replace them when the user's target role differs.**
+
+```bash
+python scripts/scan_watchlist.py            # パターンに当たる掲載だけ。★既知 = opportunities/ か seen.yaml にあるタイトル
+python scripts/scan_watchlist.py --all      # 全タイトル（デバッグ）
+python scripts/scan_watchlist.py --only <slug>,<slug>
+python scripts/scan_watchlist.py --tier treatment
+python scripts/scan_watchlist.py --diff     # 前回の --diff 実行からの新着／消えたタイトルだけ（状態は .cache/、git 管理外）
+```
+- Run it **every time** the watchlist is non-empty, right after the HERP MCP queries.
+  It is read-only.
+- `ats: herp` / `hrmos` entries yield clean titles + job URLs. So do `lever` / `greenhouse` /
+  `recruitee`, which are read through their public JSON APIs (their pages render
+  client-side, so an `html` entry pointing at them — or at a company page that only links
+  to them — finds **nothing**). When adding a company, follow its careers-page links to
+  the real ATS and register that. `ats: html` entries are a regex over page text, so a hit
+  is a **snippet** — open the page before ranking. A page with almost no visible text is
+  reported as **取得不可・手動確認**, never silently as 該当なし.
+- HERP-hosted hits: pull the full JD with `get_job(id)` (the id is the last path segment
+  of the printed `herp.careers/v1/<slug>/<id>` URL) and `get_company(slug)` as usual.
+- **Adding a company**: put the *primary* careers page (HERP Hire `herp.careers/v1/<slug>`,
+  `hrmos.co/pages/<slug>/jobs`, `jobs.lever.co/<site>`, `boards.greenhouse.io/<board>`, a
+  Recruitee domain, or — only if none of those — the company's own page as `html`),
+  `curl` it for a 200 first, then run `python scripts/validate_data.py`
+  (`check_watchlist`). Candidates come from domain-specific company directories, agents'
+  `introduced_companies`, vet-opportunity research, and `company_treatment.py --candidates`
+  (`tier: treatment`, see below). Respect the dealbreakers in `positioning.md` when adding.
+
 ### Public treatment data — 企業単位の稼働データ（`scripts/company_treatment.py`）
 求人票から読めない「稼働」（実残業・有休・勤続）を、**企業単位の公的データ**で先に絞る。
 残業や働き方が `positioning.md` / `retirement-plan.md` の軸に入っているときに使う。
@@ -183,11 +218,13 @@ filter (use them only on explicit request).
 2. **Run the searches**, in this order of yield:
    1. **HERP Career MCP** — several narrow `search_jobs` queries, then `get_job` on the
       on-axis hits. Skip only if the MCP is not connected.
-   2. **B1 → B2 → B4** (boards → ATS `site:` search → English-language boards).
+   2. **Watchlist scan** — `python scripts/scan_watchlist.py` (when `data/watchlist.yaml`
+      has entries). Company-first; catches on-domain roles whose title is not the keyword.
+   3. **B1 → B2 → B4** (boards → ATS `site:` search → English-language boards).
       B2 and B4 do not overlap with the MCP layer, so they matter most on a thin run.
-   3. **LinkedIn MCP** in parallel if it is connected (`get_job_details` only for
+   4. **LinkedIn MCP** in parallel if it is connected (`get_job_details` only for
       on-axis `job_ids`).
-   4. **B5** as the final leftover check. **B3** only on explicit request.
+   5. **B5** as the final leftover check. **B3** only on explicit request.
    Record which sources you ran and what each returned, **including the zeros**.
 3. **Dedupe** against the `list_pipeline.py` output (introduced companies, existing
    opportunities, and `seen.yaml`).
@@ -251,10 +288,12 @@ filter (use them only on explicit request).
   behalf — surface the link and let the user act. (Sign-in is the user's too.) This
   includes **`update_user_career_preferences`**, which edits the user's live HERP
   profile: explicit request + shown text + explicit consent, or not at all.
-- This skill **finds and ranks**; it does not write repo files, with one exception:
+- This skill **finds and ranks**; it does not write repo files, with two exceptions.
+  (a) `data/watchlist.yaml`: when a run turns up an on-domain company that is not yet
+  listed (from a board hit, an agent's introduction, or a vet), add it — primary ATS URL,
+  curl-verified — so the next scan covers it. (b) `opportunities/seen.yaml`:
   after the user reacts to the shortlist, append the roles they pass on (and, if they
-  want, the surfaced-but-parked ones) to `opportunities/seen.yaml` so later runs don't
-  re-surface them:
+  want, the surfaced-but-parked ones) so later runs don't re-surface them:
   ```yaml
   seen:
     - { company: 株式会社◯◯, title: 情報システム, url: https://…, date: 2026-01-01, reasons: [fixed_overtime, salary_floor], verdict: 見送り（固定残業45h込みで足切り未満） }

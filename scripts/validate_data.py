@@ -19,6 +19,11 @@ leaves to agent discipline:
   is an integer, round_type and status use the known vocabulary, date is
   YYYY-MM-DD, and each asked[] entry carries a question plus an answered value
   (ok / weak / missed).
+- data/watchlist.yaml (find-opportunities company-first layer): every entry carries
+  company / slug / ats / careers / added, ats is a known ATS, and careers is an
+  http(s) URL — scripts/scan_watchlist.py dispatches on these fields. tier (optional,
+  default domain) is domain / treatment; treatment entries carry corp_no (13-digit
+  法人番号) so scripts/company_treatment.py can look them up exactly.
 - every opportunities/*.md and agents/*.md: slug matches the filename, status uses
   the AGENTS.md vocabulary with no reason smuggled into it, dates are YYYY-MM-DD,
   and a closed opportunity carries outcome (未応募 / 不採用 / 辞退) + closed_reason
@@ -508,6 +513,48 @@ def check_seen(path: Path) -> bool:
     return True
 
 
+WATCHLIST_ATS = ("herp", "hrmos", "lever", "greenhouse", "recruitee", "html")
+WATCHLIST_TIERS = ("domain", "treatment")  # scripts/scan_watchlist.py picks the title pattern by tier
+
+
+def check_watchlist(path: Path) -> bool:
+    """data/watchlist.yaml — the companies scripts/scan_watchlist.py fetches."""
+    if not path.is_file():
+        return False
+    rel = path.relative_to(ROOT).as_posix()
+    entries = load(path).get("watchlist")
+    if not isinstance(entries, list):
+        err(f"{rel}: top-level 'watchlist' must be a list")
+        return True
+    slugs: set[str] = set()
+    for i, entry in enumerate(entries, start=1):
+        where = f"{rel}[{i}]"
+        if not isinstance(entry, dict):
+            err(f"{where}: expected a mapping, got {type(entry).__name__}")
+            continue
+        for field in ("company", "slug", "ats", "careers", "added"):
+            if not entry.get(field):
+                err(f"{where}: {field} is required")
+        slug = str(entry.get("slug") or "")
+        if slug and not SLUG_RE.match(slug):
+            err(f"{where}: slug '{slug}' must be lowercase kebab-case")
+        if slug in slugs:
+            err(f"{where}: duplicate slug '{slug}'")
+        slugs.add(slug)
+        if entry.get("ats") not in WATCHLIST_ATS:
+            err(f"{where}: ats is '{entry.get('ats')}' (expected one of {' / '.join(WATCHLIST_ATS)})")
+        if not str(entry.get("careers") or "").startswith(("http://", "https://")):
+            err(f"{where}: careers must be an http(s) URL")
+        check_day(entry.get("added"), "added", where)
+        tier = entry.get("tier", "domain")
+        if tier not in WATCHLIST_TIERS:
+            err(f"{where}: tier is '{tier}' (expected one of {' / '.join(WATCHLIST_TIERS)})")
+        corp_no = str(entry.get("corp_no") or "")
+        if tier == "treatment" and not re.fullmatch(r"\d{13}", corp_no):
+            err(f"{where}: tier treatment needs corp_no (13-digit 法人番号), got '{corp_no}'")
+    return True
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Validate data/ and selection files.")
     ap.add_argument("--selection", type=Path, action="append", default=[],
@@ -542,6 +589,7 @@ def main() -> None:
         check_agent(agent_path)
 
     seen_checked = check_seen(OPPORTUNITIES / "seen.yaml")
+    watchlist_checked = check_watchlist(DATA / "watchlist.yaml")
 
     if errors:
         for e in errors:
@@ -552,7 +600,8 @@ def main() -> None:
           f" + {len(message_files)} company message file(s)"
           f" + {len(interview_files)} interview record(s)"
           f" + {len(opp_files)} opportunity + {len(agent_files)} agent record(s)"
-          f"{' + seen.yaml' if seen_checked else ''})")
+          f"{' + seen.yaml' if seen_checked else ''}"
+          f"{' + watchlist.yaml' if watchlist_checked else ''})")
 
 
 if __name__ == "__main__":
