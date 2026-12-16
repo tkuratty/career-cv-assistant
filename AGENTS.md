@@ -35,6 +35,8 @@ playbook you follow." Use whatever file and web tools you have.
 | `companies/<slug>/messages.yaml` | The company's own messaging (MVV / OKR / 行動指針 / 経営・採用メッセージ) with sources, mapped to the user's highlights as evidence |
 | `agents/<slug>.md` | Recruiter / agency registration |
 | `opportunities/<slug>.md` | A job opportunity (front-matter links to company & generated CV) |
+| `opportunities/archive/<slug>.md` | Where opportunities closed **before applying** (`outcome: 未応募`) are moved. Scripts glob `opportunities/*.md` non-recursively, so archived records drop out of validation and the pipeline view without being deleted. See `opportunities/archive/README.md` |
+| `companies/archive/<slug>/` | Research for archived opportunities — **only when no live opportunity at that company remains** |
 | `interviews/<slug>-r<N>.md` | One interview round: 目的・面接官（公開情報のみ）・語り口・想定質問・逆質問・振り返り。`asked[]` に実際に聞かれた質問を残すと次ラウンドの想定質問に戻る |
 | `scripts/build_cv.py` | data + selection + template → md/pdf/docx |
 | `scripts/validate_data.py` | Machine-check the conventions (ja/en id sync, dates, selection refs, company messages, and interview / opportunity / agent front-matter) |
@@ -171,6 +173,9 @@ them once they have real records.
       `辞退` (withdrew after applying). Required when `status: 見送り`, empty otherwise.
     - `closed_reason`: one line. The story goes in the 選考ログ section.
     - `closed_date`: `YYYY-MM-DD`, optional.
+    - An opportunity closed as `未応募` may be moved to `opportunities/archive/` (its
+      research to `companies/archive/` when nothing else there is live). Never delete
+      the file; fix `[[...]]` links to the new path.
     The split keeps 「walked away」 and 「was rejected」 countable apart, so the
     post-application hit rate stays visible; a reason inside `status` makes it uncountable.
   - `agents/*.md`: `接触 / 面談予定 / 継続 / 休眠 / 終了`, optionally with a `（…）`
