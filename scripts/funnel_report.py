@@ -25,12 +25,15 @@ from pathlib import Path
 
 import yaml
 
+import search_profile
+
 ROOT = Path(__file__).resolve().parent.parent
 OPPORTUNITIES = ROOT / "opportunities"
 INTERVIEWS = ROOT / "interviews"
 
 # Why a role was passed on (seen.yaml reasons[]). user_ng = 本人判断・理由不詳.
-# Edit this vocabulary to fit your own cut-offs; validate_data.py imports it.
+# Role-specific codes go in data/search.yaml extra_seen_reasons, merged in below;
+# validate_data.py imports the merged vocabulary.
 SEEN_REASONS = {
     "salary_floor": "レンジが足切り未満",
     "fixed_overtime": "固定残業・裁量労働の内包",
@@ -49,6 +52,12 @@ SEEN_REASONS = {
     "user_ng": "本人判断・理由不詳",
     "other": "その他",
 }
+BASE_SEEN_REASONS = dict(SEEN_REASONS)
+try:
+    SEEN_REASONS.update({str(k): str(v) for k, v in
+                         (search_profile.load().get("extra_seen_reasons") or {}).items()})
+except (yaml.YAMLError, AttributeError):
+    pass  # validate_data.py reports a broken data/search.yaml
 SEEN_SOURCES = ("herp", "watchlist", "talentio", "hrmos", "directscout",
                 "linkedin", "mynavi", "agent", "other")
 

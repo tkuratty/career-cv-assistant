@@ -20,7 +20,11 @@ a clean primary link per role, ready to hand to `vet-opportunity`.
 2. `data/retirement-plan.md` — **if it exists**, its 足切り conditions are hard filters
    applied *before* ranking: a role that fails one is not a candidate, however well it
    fits the axis. Its 順位付け conditions are tie-breakers in the scoring step.
-3. Run `python scripts/list_pipeline.py` — one-shot view of existing opportunities,
+3. `data/search.yaml` — the user's **search keywords**, the job-title patterns for the
+   watchlist scan, and the commute prefectures. Build every query from
+   `search_keywords` (several narrow queries, one keyword each) rather than from the
+   examples in this document, which use the sample persona's corporate-IT role.
+4. Run `python scripts/list_pipeline.py` — one-shot view of existing opportunities,
    agents' `introduced_companies`, and `opportunities/seen.yaml` (roles already
    surfaced/passed on). Use it to **dedupe**: don't re-surface roles already
    introduced, applied to, 見送り, or previously shown in a shortlist.
@@ -36,8 +40,9 @@ ones that returned **zero** — a 0 is information, not a failed search.
 
 The URL shapes and per-site quirks below were probed in **2026-08** against a Japanese
 corporate-IT search. If one has moved, find the current one rather than silently
-dropping the source; if the user's target role differs, swap the keywords but keep
-the retrieval mechanics.
+dropping the source. The keywords in the examples (情報システム, コーポレートIT …) are
+the sample persona's; substitute the user's `search_keywords` from `data/search.yaml`
+and keep the retrieval mechanics.
 
 ### HERP Career MCP (primary, when connected) — structured, ad-free
 Small startups are buried under promoted ads on the big platforms but are exactly
@@ -74,9 +79,10 @@ Keyword search only finds what is *titled* with the user's keywords. Companies i
 target domain often post the same role under another name (a 情シス role as
 **"IT Systems Manager"**, **"IT担当"** or **"IT Administrator"**), so they surface only
 by accident. The watchlist goes company-first: a curated list of on-domain companies
-with their **primary ATS page**, scanned for role-shaped titles. The title patterns live
-in `scripts/scan_watchlist.py` (`IT_RE` / `TREATMENT_RE`) and are tuned for the sample
-persona's corporate-IT target — **replace them when the user's target role differs.**
+with their **primary ATS page**, scanned for role-shaped titles. The title patterns are
+`title_patterns` in `data/search.yaml` (`domain`, plus `treatment` as a wider net for
+`tier: treatment` companies). When a scan misses a role because the company used yet
+another title, add that title to `title_patterns.domain`.
 
 ```bash
 python scripts/scan_watchlist.py            # パターンに当たる掲載だけ。★既知 = opportunities/ か seen.yaml にあるタイトル
@@ -111,7 +117,7 @@ python scripts/scan_watchlist.py --diff     # 前回の --diff 実行からの�
 ```bash
 python scripts/company_treatment.py --refresh        # 一括データを .cache/company_treatment/ に落とす（git 管理外・数十秒）
 python scripts/company_treatment.py <社名|法人番号>    # 値ごとに出典・集計時点を付けて返す
-python scripts/company_treatment.py --candidates     # 本社 --prefs／平均残業 ≤ 20h／従業員 ≥ 1000（閾値はオプションで変更）
+python scripts/company_treatment.py --candidates     # 本社 = search.yaml の commute_prefs（--prefs で上書き）／平均残業 ≤ 20h／従業員 ≥ 1000
 ```
 
 | ソース | 可否 | 取得方法・利用条件 | 使える項目 |
