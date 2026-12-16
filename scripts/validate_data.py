@@ -25,7 +25,8 @@ leaves to agent discipline:
   — so 「自分で降りた」 and 「落とされた」 stay countable apart.
 - the optional `treatment:` block of opportunities/*.md: known keys, numeric
   salary/overtime, and the closed vocabularies (unknown facts are 要確認).
-- opportunities/seen.yaml (when present): valid YAML with the required fields.
+- opportunities/seen.yaml (when present): valid YAML with the required fields,
+  and reasons[] / source drawn from the vocabularies in scripts/funnel_report.py.
 
 Exit code 0 when everything passes, 1 with a per-problem message otherwise.
 
@@ -50,6 +51,7 @@ from company_message_fit import (
     SOURCE_KINDS,
     STRENGTHS,
 )
+from funnel_report import SEEN_REASONS, SEEN_SOURCES
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -487,6 +489,22 @@ def check_seen(path: Path) -> bool:
             if not entry.get(field):
                 err(f"{where}: {field} is required")
         check_day(entry.get("date"), "date", where)
+        reasons = entry.get("reasons")
+        if reasons is not None:
+            if not isinstance(reasons, list):
+                err(f"{where}: reasons must be a list")
+            else:
+                for code in reasons:
+                    if code not in SEEN_REASONS:
+                        err(f"{where}: unknown reason '{code}' "
+                            f"(use {', '.join(SEEN_REASONS)})")
+        elif "見送り" in str(entry.get("verdict") or ""):
+            # Warning only: old entries may predate reasons[].
+            print(f"  ? {where}: verdict is 見送り but reasons is missing",
+                  file=sys.stderr)
+        source = entry.get("source")
+        if source is not None and source not in SEEN_SOURCES:
+            err(f"{where}: unknown source '{source}' (use {', '.join(SEEN_SOURCES)})")
     return True
 
 

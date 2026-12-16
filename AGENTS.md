@@ -42,6 +42,7 @@ playbook you follow." Use whatever file and web tools you have.
 | `scripts/interview_brief.py` | 面接前ブリーフ（企業調査 + 企業メッセージ + 提出 CV + 案件の懸念 + **想定質問の自動生成**） |
 | `scripts/list_pipeline.py` | One-command pipeline overview (opportunities with `outcome` + an applied/rejected/withdrew tally, agents, companies, interviews, seen) for dedupe. `--treatment [--salary-floor N]` compares live opportunities by their `treatment:` block; `--stale DAYS` lists live records that have not moved |
 | `scripts/check_liveness.py` | Fetch each live opportunity's `jd_url` and report `alive / closed / unknown` plus the posted date (`datePosted`) where the ATS exposes it. Read-only; **`unknown` is never "closed"** — open it in a browser. `--diff` prints only verdicts that changed since the previous `--diff` run (state in the git-ignored `.cache/`) |
+| `scripts/funnel_report.py` | Funnel counts (read-only): opportunities by `status × outcome`, 応募数, 書類通過数 (opportunities with an interview record), the stage each 不採用 happened at, and `seen.yaml` by `reasons` / `source` / month. Owns the `reasons` / `source` vocabularies |
 | `scripts/check_pii.py` | Template-only PII guard (run by CI on the upstream repo) |
 | `opportunities/seen.yaml` | Optional log of roles already surfaced/passed on by find-opportunities |
 | `.claude/skills/<name>/SKILL.md` | The workflow playbooks (canonical) |
@@ -212,6 +213,12 @@ them once they have real records.
   (`introduced_companies`), companies (企業メッセージの収集状況), interviews and
   already-seen roles in one shot — use it for dedupe and 重複応募 checks instead of
   re-reading every record.
+- **Make pass-on reasons countable**: give each `opportunities/seen.yaml` entry
+  `reasons: [code, ...]` (vocabulary: `SEEN_REASONS` in `scripts/funnel_report.py` — edit
+  it to match your own cut-offs) and keep the `verdict` prose. Only tag reasons the
+  verdict states (`user_ng` for the user's own call). `source:` is optional and may be
+  omitted when the URL identifies it. `python scripts/funnel_report.py` shows where
+  roles drop out, so a cut-off that removes most of the market becomes visible.
 - **No exaggeration (binding for 応募書類 and 面接)**: aligning with a company's message
   means choosing which real facts to lead with and borrowing its vocabulary — never
   upgrading the user's scope, role or scale. What the user cannot back up becomes a

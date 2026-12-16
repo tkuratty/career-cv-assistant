@@ -231,13 +231,18 @@ filter (use them only on explicit request).
   re-surface them:
   ```yaml
   seen:
-    - { company: 株式会社◯◯, title: 情報システム, url: https://…, date: 2026-01-01, verdict: 見送り }
+    - { company: 株式会社◯◯, title: 情報システム, url: https://…, date: 2026-01-01, reasons: [fixed_overtime, salary_floor], verdict: 見送り（固定残業45h込みで足切り未満） }
+    # reasons: 見送りの理由コード（複数可）。語彙は scripts/funnel_report.py の SEEN_REASONS。
+    # verdict の文面に書いた理由だけを付け、書いていない理由は推測しない（本人判断なら user_ng）。
+    # source:（任意）herp / watchlist / talentio / hrmos / directscout / linkedin / mynavi / agent / other。
+    # URL から判定できるもの（herp・hrmos・talentio・linkedin 等）は省略してよい。
     # ⚠️ URL にクエリ文字列（`?`）が入るときは必ずクォートする。`{...}` のフロー形式では
     # `?` が YAML の予約文字なので、裸で書くと **ファイル全体がパース不能**になる。
     - { company: 株式会社△△, title: 社内SE, url: "https://example.com/job.phtml?job_code=1", date: 2026-01-01, verdict: 見送り }
   ```
   Then run `python scripts/validate_data.py` — its `check_seen` verifies the syntax,
-  the required fields and the date format. A broken `seen.yaml` fails silently otherwise:
+  the required fields, the date format and the reasons/source vocabulary (and warns
+  when a 見送り entry has no reasons). A broken `seen.yaml` fails silently otherwise:
   nothing reads it until the next run, which then loses the whole dedupe log.
   Records proper are created by `vet-opportunity` (companies/opportunities) and
   `tailor-cv` (selection/CV).

@@ -4,7 +4,14 @@
 # 再掲しない。正式なレコード（companies / opportunities）は vet-opportunity が、
 # CV は tailor-cv が作る — このファイルは「もう見た」という事実だけを持つ。
 #
-# フィールド（すべて必須）: company / title / url / date (YYYY-MM-DD) / verdict
+# フィールド（必須）: company / title / url / date (YYYY-MM-DD) / verdict
+# フィールド（任意）:
+#   reasons: 見送りの理由コードのリスト（複数可）。語彙は scripts/funnel_report.py の SEEN_REASONS。
+#            verdict の文面に書いた理由だけを付け、推測で足さない（本人判断なら user_ng）。
+#            verdict が「見送り」なのに reasons が無いと validate_data.py が warning を出す。
+#   source:  どこで見つけたか（herp / watchlist / talentio / hrmos / directscout / linkedin /
+#            mynavi / agent / other）。URL から判定できるものは省略してよい。
+# 集計は python scripts/funnel_report.py（reasons 別・source 別・月別）。
 #
 # ⚠️ URL にクエリ文字列（`?`）が入るときは必ずクォートする。`{...}` のフロー形式では
 #    `?` が YAML の予約文字なので、裸で書くと **ファイル全体がパース不能**になる。
@@ -12,7 +19,7 @@
 #
 # 記入例:
 #   seen:
-#     - { company: 株式会社サンプルテック, title: 情報システム, url: https://example.com/careers/1, date: 2026-01-01, verdict: 見送り }
+#     - { company: 株式会社サンプルテック, title: 情報システム, url: https://example.com/careers/1, date: 2026-01-01, reasons: [fixed_overtime, salary_floor], verdict: 見送り（固定残業45h込みで足切り未満） }
 #     - { company: 株式会社サンプル商事, title: 社内SE, url: "https://example.com/job.phtml?job_code=1", date: 2026-01-01, verdict: 提示のみ }
 
 seen: []
