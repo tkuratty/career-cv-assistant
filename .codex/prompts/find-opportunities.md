@@ -1,9 +1,11 @@
 Follow the procedure in `.claude/skills/find-opportunities/SKILL.md` (ignore its YAML
 frontmatter). Source and rank job openings against `data/positioning.md` — and the 足切り
 conditions in `data/retirement-plan.md` if that file exists — using your web-search tools,
-dedupe against existing records and `opportunities/seen.yaml`, and return a
-positioning-ranked shortlist with clean links. Do not apply or message anyone. If you
-append to `seen.yaml`, quote any URL containing `?` and then run
+run `python scripts/scan_watchlist.py` if `data/watchlist.yaml` has entries, dedupe
+against existing records, `opportunities/archive/` and `opportunities/seen.yaml`, apply
+the SKILL's mechanical cut-offs, and return a positioning-ranked shortlist with clean
+links. Do not apply or message anyone. If you append to `seen.yaml` (with `reasons`) or
+`data/watchlist.yaml`, quote any URL containing `?` and then run
 `python scripts/validate_data.py`.
 
 Tooling note: the SKILL describes a **HERP Career MCP** and a **LinkedIn MCP**. Use them

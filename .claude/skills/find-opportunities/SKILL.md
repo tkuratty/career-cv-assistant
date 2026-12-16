@@ -148,6 +148,17 @@ is 404, `recruit.jobcan.jp/search` is 400). Hit the per-company pages through
   `site:recruit.jobcan.jp <役割キーワード>`
 - English / foreign-capital roles: `site:boards.greenhouse.io <role> Japan` /
   `site:jobs.lever.co <role> Tokyo`
+- **リクルートダイレクトスカウト** — `site:directscout.recruit.co.jp <役割キーワード>`.
+  The job pages (`directscout.recruit.co.jp/job_descriptions/<id>`) read **without a login
+  via curl** and show the company name, salary range, duties and requirements — agency
+  postings that would otherwise be anonymous become scorable. The list-search URL is 404,
+  so `site:` is the only entry point.
+- **engage（エン）** — `site:en-gage.net <役割キーワード>`. A free ATS, so it carries
+  **small companies that are on neither HERP nor HRMOS**; salary is shown. Check the
+  headcount — many are very small.
+- **Notion 採用ページ** — `site:notion.site <役割キーワード> 採用`. Small startups often
+  publish careers pages on Notion; WebFetch may get no body (JS-rendered), so open hits
+  with a browser tool.
 
 This layer is where the roles that appear on **no board at all** come from — in the
 2026-08 run it was the only source for several well-funded startups. Always open the
@@ -162,6 +173,10 @@ retrieval differs per ATS, and getting this wrong looks like "the page is empty"
 - **Jobcan search snippets go stale.** Postings 404, and a role the snippet implies
   may not exist at all — **confirm on the company's own job list** before shortlisting.
 - **Greenhouse / Lever carry very few Japan-based corporate roles.** Lowest priority.
+- ⚠️ **`site:` snippets are stale across the board.** In one 2026-09 run, all 11 Talentio /
+  HRMOS / Jobcan hits turned out to be 「募集終了」 or 404. A hit only says "this company
+  has hired for this role before" — **confirm on the company's own job list**, and if the
+  role exists, treat the company as a watchlist candidate.
 
 ### B3. Public listings of foreign-capital recruiting agencies — off by default
 Probed in 2026-08 and **structurally unusable** for this workflow: the large agency
@@ -185,6 +200,12 @@ though — a 0 for a non-dev role is normal, not a failure.
 
 ### B5. Aggregators — leftover check only
 - **求人ボックス** — `https://求人ボックス.com/{キーワード}の仕事` (percent-encode the host).
+- **Indeed** — `https://jp.indeed.com/jobs?q={キーワード}&l={勤務地}` (percent-encode). The
+  list answers curl with 200; detail pages may hit bot protection, so go to the company's
+  primary window for details.
+- **マイナビ転職** — `https://tenshoku.mynavi.jp/list/kw{キーワード}/p13/` (`p13` = 東京都).
+  List and detail are public with salary; mostly large / mid-size operating companies —
+  a layer that does not overlap with the B2 ATSs.
 
 Noisy and duplicated: run it **after** B1–B4 as a "did we miss anything" pass, and
 still trace every hit back to a primary source before shortlisting. Wantedly / Green
@@ -227,14 +248,31 @@ filter (use them only on explicit request).
    5. **B5** as the final leftover check. **B3** only on explicit request.
    Record which sources you ran and what each returned, **including the zeros**.
 3. **Dedupe** against the `list_pipeline.py` output (introduced companies, existing
-   opportunities, and `seen.yaml`).
-4. **Score against positioning** and rank. For each candidate note: domain fit, role
+   opportunities, and `seen.yaml`) **and `opportunities/archive/`** — the pipeline view does
+   not list archived records, so grep the archive by company name too (a re-published
+   posting of an archived role is easy to re-surface by mistake).
+4. **Apply the mechanical cut-offs below first**, then **score against positioning** and rank. For each candidate note: domain fit, role
    "form" (owner vs helpdesk/analyst vs people-manager), which differentiators it uses,
    salary vs the user's floor, commute/remote, and any dealbreaker hit.
 5. **Report a shortlist** — strongest-first, grouped, each with a **clean primary link**
    and a one-line why/risk.
 6. **Hand off** — offer to run `vet-opportunity` on the top pick(s) and `tailor-cv`
    once a target is chosen.
+
+## JD を開いたら最初に当てる機械的足切り
+`seen.yaml` の見送り理由の大半は、JD 本文だけで判定できる機械的な条件になる。
+**順位付け（Step 4）より前に**、次の順で当て、1 つでも該当したら即見送り:
+1. **学歴要件** — 応募資格の学歴欄（「大卒以上」等）を `data/education.*.yaml` と照合する。
+   満たさなければ書類で機械的に落ちる。大手の求人に多い。
+2. **年収レンジと固定残業／裁量労働の内包** — レンジが `positioning.md` / `retirement-plan.md`
+   の下限を満たすか。固定残業・みなし残業・裁量労働手当が含まれる提示は**その分を引いて**
+   判定する。年収の記載が無ければ「要確認」。
+3. **勤務地／出社** — 通勤圏・出社頻度・客先常駐を `positioning.md` の Dealbreakers で判定。
+4. **必須要件の未充足** — 必須要件を `data/career.*.yaml`・`data/skills.yaml` の事実で
+   満たすか（特定資格・特定製品の実務・年数など）。満たさない必須要件があれば機械的に落ちる。
+
+該当して見送ったものは、`seen.yaml` の `reasons`（`education` / `salary_floor` /
+`fixed_overtime` / `location` / `onsite` / `requirement_gap` …）に付けて残す。
 
 ## 掲載日の取り方（求人票に日付が無いとき）
 
